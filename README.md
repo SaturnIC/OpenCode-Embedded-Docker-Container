@@ -31,7 +31,7 @@ Pass another workspace as the first argument. Remaining arguments go to OpenCode
 ./opencode-docker . --continue
 ```
 
-The launcher preserves configuration in `~/.config/opencode` and authentication/session data in `~/.local/share/opencode`. Set `OPENCODE_IMAGE` to use a different image tag.
+The launcher preserves configuration in `~/.config/opencode`, authentication/session data in `~/.local/share/opencode`, cache files in `~/.cache/opencode`, and state in `~/.local/state/opencode`. These directories are shared safely by containers running on different projects in parallel. Set `OPENCODE_IMAGE` to use a different image tag. Custom `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, and `XDG_STATE_HOME` locations are respected.
 
 ### Direct Docker command
 
@@ -46,6 +46,8 @@ docker run --rm -it \
     -v /etc/group:/etc/group:ro \
     -v "$HOME/.config/opencode:$HOME/.config/opencode" \
     -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
+    -v "$HOME/.cache/opencode:$HOME/.cache" \
+    -v "$HOME/.local/state/opencode:$HOME/.local/state" \
     -v "$PWD:$PWD" \
     --workdir "$PWD" \
     opencode-user
