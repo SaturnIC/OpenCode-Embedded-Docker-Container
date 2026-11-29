@@ -1,0 +1,3 @@
+ignored:
+  # Pinning every Ubuntu package requires frequent rebuilds for security updates.
+  - DL3008

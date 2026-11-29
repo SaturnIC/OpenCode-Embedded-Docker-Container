@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+image="${OPENCODE_IMAGE:-opencode-user}"
+workspace="${1:-$PWD}"
+if [[ $# -gt 0 ]]; then
+    shift
+fi
+workspace="$(cd "$workspace" && pwd)"
+
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/opencode"
+mkdir -p "$config_dir" "$data_dir"
+
+exec docker run --rm -it \
+    --cap-drop=ALL \
+    --security-opt=no-new-privileges \
+    --user "$(id -u):$(id -g)" \
+    --volume /etc/passwd:/etc/passwd:ro \
+    --volume /etc/group:/etc/group:ro \
+    --mount "type=bind,src=$config_dir,dst=$HOME/.config/opencode" \
+    --mount "type=bind,src=$data_dir,dst=$HOME/.local/share/opencode" \
+    --mount "type=bind,src=$workspace,dst=$workspace" \
+    --workdir "$workspace" \
+    "$image" opencode "$@"

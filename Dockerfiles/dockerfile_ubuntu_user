@@ -1,45 +1,52 @@
 FROM ubuntu:24.04
 
-ARG APP_USER=michael
+ARG APP_USER=opencode
+ARG OPENCODE_VERSION=2.4.2
 
 ENV DEBIAN_FRONTEND=noninteractive
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# Create user with writable home
-RUN usermod -l ${APP_USER} ubuntu && \
-    groupmod -n ${APP_USER} ubuntu && \
-    usermod -d /home/${APP_USER} -m ${APP_USER}
+# Create user with writable home.
+RUN usermod -l "${APP_USER}" ubuntu && \
+    groupmod -n "${APP_USER}" ubuntu && \
+    usermod -d "/home/${APP_USER}" -m "${APP_USER}"
 
-# Install base system dependencies
-RUN apt-get update && apt-get install -y \
-    curl \
-    ca-certificates \
-    git \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     bash \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install Python dependencies
-RUN apt-get update && apt-get install -y \
+    build-essential \
+    ca-certificates \
+    ccache \
+    clang \
+    clang-format \
+    clang-tidy \
+    cmake \
+    cppcheck \
+    curl \
+    gcovr \
+    gdb \
+    git \
+    gzip \
+    libgmock-dev \
+    libgtest-dev \
+    ninja-build \
+    openjdk-21-jre \
     python3 \
     python3-pip \
     python3-venv \
+    tar \
+    valgrind \
     virtualenv \
     && rm -rf /var/lib/apt/lists/*
 
-# Install build and analysis tools
-RUN apt-get update && apt-get install -y \
-    gcc \
-    cmake \
-    cppcheck \
-    clang-tidy \
-    clang-format \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install OpenCode as root, then copy to system-wide location
-RUN curl -fsSL https://opencode.ai/install | bash && \
+# Install OpenCode globally for every container user.
+RUN curl -fsSL https://opencode.ai/v2/install | \
+    bash -s -- --version "${OPENCODE_VERSION}" --no-modify-path && \
     cp /root/.opencode/bin/opencode /usr/local/bin/opencode && \
-    chmod +x /usr/local/bin/opencode
+    opencode --version
 
 USER ${APP_USER}
 WORKDIR /home/${APP_USER}
 
-CMD OPENCODE_ENABLE_EXA=1 opencode
+ENV OPENCODE_ENABLE_EXA=1
+
+CMD ["opencode"]

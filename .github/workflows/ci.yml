@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell script
+        run: bash -n opencode-docker
+      - name: Lint shell script
+        run: docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.10.0 /mnt/opencode-docker
+      - name: Lint Dockerfiles
+        run: docker run --rm -v "$PWD:/work:ro" -w /work hadolint/hadolint:v2.12.0 Dockerfiles/dockerfile_ubuntu_user Dockerfiles/dockerfile_ubuntu_node_user
+
+  build:
+    runs-on: ubuntu-latest
+    needs: lint
+    strategy:
+      matrix:
+        variant: [ubuntu, ubuntu_node]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -f "Dockerfiles/dockerfile_${{ matrix.variant }}_user" -t "opencode-${{ matrix.variant }}" .
+      - name: Verify OpenCode
+        run: docker run --rm "opencode-${{ matrix.variant }}" opencode --version

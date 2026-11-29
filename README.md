@@ -1,118 +1,146 @@
-Here’s a minimal `Dockerfile` based on Ubuntu that installs OpenCode using the official installer:
+# OpenCode Docker Container
 
-```dockerfile
-FROM ubuntu:24.04
+Ubuntu-based OpenCode images for local development. The main images run with your host UID/GID, mount only the requested workspace and OpenCode configuration/data, and drop Linux capabilities by default.
 
-ENV DEBIAN_FRONTEND=noninteractive
+## Quick start
 
-# Install dependencies
-RUN apt-get update && apt-get install -y \
-    curl \
-    ca-certificates \
-    git \
-    bash \
-    && rm -rf /var/lib/apt/lists/*
+### Build
 
-# Install OpenCode
-RUN curl -fsSL https://opencode.ai/install | bash
+From this repository:
 
-# Add OpenCode to PATH
-ENV PATH="/root/.opencode/bin:${PATH}"
-
-# Default shell
-CMD ["/bin/bash"]
-```
-
-# Documentation
-
-## Build
-
-### General Ubuntu Image
-
-#### User Image
 ```bash
 docker build -f Dockerfiles/dockerfile_ubuntu_user -t opencode-user .
 ```
 
-#### Root Image
+OpenCode is pinned to `2.4.2` in the Ubuntu and Node.js images. To test another release, pass `--build-arg OPENCODE_VERSION=<version>`. The Ubuntu base and apt packages continue to receive current updates when rebuilt.
+
+### Run
+
+Make the launcher executable once, then run it from anywhere:
+
 ```bash
-docker build -f Dockerfiles/dockerfile_ubuntu_root -t opencode-root .
+chmod +x /path/to/opencode-docker-container/opencode-docker
+cd /path/to/your/project
+/path/to/opencode-docker-container/opencode-docker
 ```
 
-### Node 24 Ubuntu Image
+Pass another workspace as the first argument. Remaining arguments go to OpenCode:
 
-#### User Image
+```bash
+./opencode-docker /path/to/your/project --version
+./opencode-docker . --continue
+```
+
+The launcher preserves configuration in `~/.config/opencode` and authentication/session data in `~/.local/share/opencode`. Set `OPENCODE_IMAGE` to use a different image tag.
+
+### Direct Docker command
+
+The launcher wraps this command:
+
+```bash
+docker run --rm -it \
+    --cap-drop=ALL \
+    --security-opt=no-new-privileges \
+    --user "$(id -u):$(id -g)" \
+    -v /etc/passwd:/etc/passwd:ro \
+    -v /etc/group:/etc/group:ro \
+    -v "$HOME/.config/opencode:$HOME/.config/opencode" \
+    -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
+    -v "$PWD:$PWD" \
+    --workdir "$PWD" \
+    opencode-user
+```
+
+Verify an image without mounting a workspace:
+
+```bash
+docker run --rm opencode-user opencode --version
+```
+
+## Node.js image
+
+The alternate image adds Node.js 24, npm, yarn, and pnpm:
+
 ```bash
 docker build -f Dockerfiles/dockerfile_ubuntu_node_user -t opencode-node-user .
+OPENCODE_IMAGE=opencode-node-user ./opencode-docker
 ```
 
-### Max Image (Node + Android Build Environment)
+## Android/Max image
 
-#### User Image
+The Max image adds Node.js, OpenJDK 17, Gradle, and Android build prerequisites. It expects an Android SDK at `/opt/android-sdk`:
+
 ```bash
-docker build -f Dockerfiles/dockerfile_ubuntu_max_user -t opencode-user-max .
-```
-
-
-## Run
-
-### Run as User
-
-#### General
-```bash
-docker run -it \
+docker build -f Dockerfiles/dockerfile_ubuntu_max_user -t opencode-max-user .
+docker run --rm -it \
+    --user "$(id -u):$(id -g)" \
+    -v /etc/passwd:/etc/passwd:ro \
+    -v /etc/group:/etc/group:ro \
     -v "$HOME/.config/opencode:$HOME/.config/opencode" \
-    -v /etc/passwd:/etc/passwd:ro -v /etc/group:/etc/group:ro --user "$(id --user):$(id --group)" \
-    -v "$(pwd):$(pwd)" --workdir "$(pwd)" \
-    opencode-user
-```
-
-#### For CubeIDE and J-Link Embedded
-```bash
-docker run -it \
-    -v "$HOME/.config/opencode:$HOME/.config/opencode" \
-    -v /etc/passwd:/etc/passwd:ro -v /etc/group:/etc/group:ro --user "$(id --user):$(id --group)" \
-    -v /opt/st/stm32cubeide_2.0.0/:/opt/st/stm32cubeide_2.0.0/ \
-    -v /opt/SEGGER/:/opt/SEGGER/ \
-    -v /dev/bus/usb:/dev/bus/usb \
-    --privileged \
-    -v "$(pwd):$(pwd)" --workdir "$(pwd)" \
-    opencode-user
-```
-
-#### For Android Development (opencode-user-max)
-```bash
-docker run -it \
-    -v "$HOME/.config/opencode:$HOME/.config/opencode" \
-    -v /etc/passwd:/etc/passwd:ro -v /etc/group:/etc/group:ro --user "$(id --user):$(id --group)" \
+    -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
     -v "$HOME/Android/Sdk:/opt/android-sdk" \
-    -v "$(pwd):$(pwd)" --workdir "$(pwd)" \
-    opencode-user-max
+    -v "$PWD:$PWD" \
+    --workdir "$PWD" \
+    opencode-max-user
 ```
 
 Adjust `$HOME/Android/Sdk` to match your host Android SDK path.
 
+## Advanced
 
-### Run as Root
-```bash
-docker run -it \
-    -v "$HOME/.config/opencode:/root/.config/opencode" \
-    -v "$(pwd):/root/workdir" --workdir /root/workdir \
-    opencode-root
-```
+### Custom container username
 
-### Verify installation inside the container:
+The Ubuntu and Node.js images default to a container user named `opencode`. Override it when an image will be used without a host UID/GID override:
 
 ```bash
-opencode --version
+docker build --build-arg APP_USER="$(whoami)" \
+    -f Dockerfiles/dockerfile_ubuntu_user -t opencode-user .
 ```
 
-The official install method uses:
+### Running as root
+
+Avoid this for normal development because files created in the workspace may be root-owned. For a one-off root shell:
 
 ```bash
-curl -fsSL https://opencode.ai/install | bash
+docker run --rm -it --user root opencode-user bash
 ```
 
-and installs the binary into `~/.opencode/bin`. ([computingforgeeks.com][1])
+Or in an already running container:
 
-[1]: https://computingforgeeks.com/install-opencode-oh-my-openagent-linux/?utm_source=chatgpt.com "Install OpenCode with Oh-My-OpenAgent on Linux (Ubuntu / Rocky Linux) | ComputingForGeeks"
+```bash
+docker exec -u root <container> bash
+```
+
+### CubeIDE and J-Link
+
+Mount the tools and USB bus into the container. A cgroup rule grants access to USB devices without making the entire container privileged:
+
+```bash
+docker run --rm -it \
+    --cap-drop=ALL \
+    --security-opt=no-new-privileges \
+    --device-cgroup-rule='c 189:* rmw' \
+    --user "$(id -u):$(id -g)" \
+    -v /etc/passwd:/etc/passwd:ro \
+    -v /etc/group:/etc/group:ro \
+    -v "$HOME/.config/opencode:$HOME/.config/opencode" \
+    -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
+    -v /opt/st/stm32cubeide_2.0.0:/opt/st/stm32cubeide_2.0.0 \
+    -v /opt/SEGGER:/opt/SEGGER \
+    -v /dev/bus/usb:/dev/bus/usb \
+    -v "$PWD:$PWD" \
+    --workdir "$PWD" \
+    opencode-user
+```
+
+For tighter access, mount only the specific USB device node and grant its device number instead of the whole USB bus.
+
+## Checks
+
+```bash
+bash -n opencode-docker
+shellcheck opencode-docker
+hadolint Dockerfiles/dockerfile_ubuntu_user Dockerfiles/dockerfile_ubuntu_node_user
+```
+
+CI runs these checks, builds the Ubuntu and Node.js images, and verifies each OpenCode installation.
