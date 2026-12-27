@@ -150,7 +150,7 @@ ls -l /dev/bus/usb/001/047
 getfacl /dev/bus/usb/001/047
 ```
 
-Grant the device cgroup permission and pass the `plugdev` group alongside your host UID/GID. The group resolves through the mounted `/etc/group`; adjust its name if your distribution uses a different group for debug probes:
+Grant USB and CDC serial access and pass the `plugdev` and `dialout` groups alongside your host UID/GID. The groups resolve through the mounted `/etc/group`; adjust their names if your distribution uses different groups for these devices. The command expects a Nucleo USB CDC console at `/dev/ttyACM0`; change the device path if your host enumerates yours elsewhere, or remove that `--device` flag if your probe has no serial console:
 
 ```bash
 mkdir -p \
@@ -172,6 +172,8 @@ docker run \
     -v "$HOME/.local/state/opencode/parallel/$(basename "$PWD"):$HOME/.local/state" \
     --device-cgroup-rule='c 189:* rmw' \
     --group-add plugdev \
+    --group-add dialout \
+    --device /dev/ttyACM0 \
     -v /dev/bus/usb:/dev/bus/usb \
     -v "$PWD:$PWD" \
     --workdir "$PWD" \
@@ -211,7 +213,13 @@ The `/dev/bus/usb` passthrough exposes the probe's debug interface, but **not it
 --device /dev/ttyACM0 --group-add dialout
 ```
 
-Add those flags to the `docker run` command above to use `picocom` or `minicom`. On most Debian/Ubuntu systems the host node is `root:dialout` with mode `0660`; confirm the actual device and group with `ls -l /dev/ttyACM*`. The device must exist before the container starts, and reconnecting the probe can change its device number, so restart the container if needed. A `--device-cgroup-rule` only authorizes access to a device; it does not create the device node inside the container.
+The `docker run` command above includes the TTY device and `dialout` group for use with `picocom` or `minicom`. On most Debian/Ubuntu systems the host node is `root:dialout` with mode `0660`; confirm the actual device and group with `ls -l /dev/ttyACM*`. The device must exist before the container starts, and reconnecting the probe can change its device number, so restart the container if needed. A `--device-cgroup-rule` only authorizes access to a device; it does not create the device node inside the container.
+
+For a typical 115200-baud console:
+
+```bash
+picocom -b 115200 /dev/ttyACM0
+```
 
 ## Max image
 
