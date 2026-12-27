@@ -26,7 +26,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     sudo \
     unzip \
     virtualenv \
-    wget \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Node.js 24.x.
@@ -60,7 +59,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Gradle.
-RUN wget -q "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip" -O /tmp/gradle.zip && \
+RUN curl -fsSL "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip" -o /tmp/gradle.zip && \
     unzip -q /tmp/gradle.zip -d /opt && \
     ln -s "/opt/gradle-${GRADLE_VERSION}/bin/gradle" /usr/local/bin/gradle && \
     rm /tmp/gradle.zip

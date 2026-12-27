@@ -1,6 +1,11 @@
 # OpenCode Docker Container
 
-Ubuntu-based OpenCode images for local development. The main images run with your host UID/GID, mount only the requested workspace and OpenCode configuration/data, and drop Linux capabilities by default.
+Ubuntu-based OpenCode images for local development. Images run with your host UID/GID, mount only the requested workspace and OpenCode configuration/data, and drop Linux capabilities by default. Available images:
+
+- **Ubuntu** (`dockerfile_ubuntu_user`) — general C/C++/Python development
+- **Node.js** (`dockerfile_ubuntu_node_user`) — adds Node.js 24, npm, yarn, pnpm
+- **Max** (`dockerfile_ubuntu_max_user`) — adds OpenJDK 17, Gradle, Android build prerequisites
+- **Embedded** (`dockerfile_ubuntu_embedded_user`) — adds ARM bare-metal cross toolchain and flash/debug tools
 
 ## Quick start
 
@@ -12,7 +17,7 @@ From this repository:
 docker build -f Dockerfiles/dockerfile_ubuntu_user -t opencode-user .
 ```
 
-OpenCode is pinned to `2.4.2` in the Ubuntu and Node.js images. To test another release, pass `--build-arg OPENCODE_VERSION=<version>`. The Ubuntu base and apt packages continue to receive current updates when rebuilt.
+OpenCode is pinned to `2.4.2` in all images. To test another release, pass `--build-arg OPENCODE_VERSION=<version>`. The Ubuntu base and apt packages continue to receive current updates when rebuilt.
 
 ### Run
 
@@ -84,22 +89,27 @@ docker run --rm -it \
     -v /etc/group:/etc/group:ro \
     -v "$HOME/.config/opencode:$HOME/.config/opencode" \
     -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
+    -v "$HOME/.cache/opencode:$HOME/.cache" \
+    -v "$HOME/.local/state/opencode/parallel/<workspace-hash>:$HOME/.local/state/opencode" \
     -v "$HOME/Android/Sdk:/opt/android-sdk" \
     -v "$PWD:$PWD" \
     --workdir "$PWD" \
     opencode-max-user
 ```
 
+Or use the launcher: `OPENCODE_IMAGE=opencode-max-user ./opencode-docker`.
+
 Adjust `$HOME/Android/Sdk` to match your host Android SDK path.
 
 ## Embedded image
 
-The Embedded image adds bare-metal ARM toolchains and debug/flash tools for microcontroller work:
+The Embedded image extends the Ubuntu image with bare-metal ARM toolchains and debug/flash tools for microcontroller work:
 
-- `gcc-arm-none-eabi`, `libnewlib-arm-none-eabi` — ARM cross toolchain
+- `gcc-arm-none-eabi`, `libnewlib-arm-none-eabi` — ARM cross toolchain (arm-none-eabi-gcc, objcopy, size)
 - `openocd`, `stlink-tools` — flashing and debugging over ST-Link, J-Link, CMSIS-DAP
 - `gdb-multiarch` — remote debugging against the OpenOCD GDB server (port 3333)
 - `picocom` — serial monitor for the board's USB CDC port
+- Native toolchain from the Ubuntu image: `gcc`/`g++` (build-essential), `clang`, `clang-format`, `clang-tidy`, `cppcheck`, `valgrind`, `gcovr`, `libgtest-dev`, `libgmock-dev`, `cmake`, `ninja-build`, `ccache`, `git`
 
 ```bash
 docker build -f Dockerfiles/dockerfile_ubuntu_embedded_user -t opencode-embedded-user .
@@ -153,7 +163,7 @@ Replace `stm32l4x.cfg` with the config matching your MCU (for example `stm32f1x.
 
 ### Custom container username
 
-The Ubuntu and Node.js images default to a container user named `opencode`. Override it when an image will be used without a host UID/GID override:
+The images default to a container user named `opencode`. Override it when an image will be used without a host UID/GID override:
 
 ```bash
 docker build --build-arg APP_USER="$(whoami)" \
@@ -176,7 +186,7 @@ docker exec -u root <container> bash
 
 ### CubeIDE and J-Link
 
-Mount the tools and USB bus into the container. A cgroup rule grants access to USB devices without making the entire container privileged:
+Mount the tools and USB bus into the container. A cgroup rule grants access to USB devices without making the entire container privileged. Works with any image; use `opencode-embedded-user` if you want OpenOCD and stlink tools available as well:
 
 ```bash
 docker run --rm -it \
@@ -193,7 +203,7 @@ docker run --rm -it \
     -v /dev/bus/usb:/dev/bus/usb \
     -v "$PWD:$PWD" \
     --workdir "$PWD" \
-    opencode-user
+    opencode-embedded-user
 ```
 
 For tighter access, mount only the specific USB device node and grant its device number instead of the whole USB bus.
@@ -203,7 +213,7 @@ For tighter access, mount only the specific USB device node and grant its device
 ```bash
 bash -n opencode-docker
 shellcheck opencode-docker
-hadolint Dockerfiles/dockerfile_ubuntu_user Dockerfiles/dockerfile_ubuntu_node_user Dockerfiles/dockerfile_ubuntu_embedded_user
+hadolint Dockerfiles/dockerfile_ubuntu_user Dockerfiles/dockerfile_ubuntu_node_user Dockerfiles/dockerfile_ubuntu_max_user Dockerfiles/dockerfile_ubuntu_embedded_user
 ```
 
-CI runs these checks, builds the Ubuntu and Node.js images, and verifies each OpenCode installation.
+CI runs these checks, builds the Ubuntu, Node.js, and Embedded images, and verifies each OpenCode installation.
