@@ -17,6 +17,7 @@ Ubuntu-based OpenCode images for local development. Images run with your host UI
 - [Node.js image](#nodejs-image)
 - [Embedded image](#embedded-image)
   - [ST-Link and other debug probes](#st-link-and-other-debug-probes)
+  - [Serial console (USB CDC)](#serial-console-usb-cdc)
 - [Max image](#max-image)
 - [Advanced](#advanced)
   - [Custom container username](#custom-container-username)
@@ -192,6 +193,25 @@ gdb-multiarch build/firmware.elf -ex "target remote localhost:3333"
 ```
 
 Replace `stm32l4x.cfg` with the config matching your MCU (for example `stm32f1x.cfg`, `stm32g0x.cfg`).
+
+`st-flash` supports `--connect-under-reset`, and reconnecting during read operations can hold or reset the target. Repeated `st-flash read` invocations are therefore not passive memory sampling; reconnecting can change the target state. For controlled live inspection, use one OpenOCD/GDB session and explicitly control execution:
+
+```text
+(gdb) monitor reset run
+(gdb) monitor halt
+(gdb) x/8xw 0x20000000
+(gdb) monitor resume
+```
+
+### Serial console (USB CDC)
+
+The `/dev/bus/usb` passthrough exposes the probe's debug interface, but **not its virtual COM port**. The host kernel creates that port as a separate character device, typically `/dev/ttyACM0`. No udev daemon runs in the container, and a non-root user with dropped capabilities cannot create the node manually. Pass the TTY device and its group additionally:
+
+```bash
+--device /dev/ttyACM0 --group-add dialout
+```
+
+Add those flags to the `docker run` command above to use `picocom` or `minicom`. On most Debian/Ubuntu systems the host node is `root:dialout` with mode `0660`; confirm the actual device and group with `ls -l /dev/ttyACM*`. The device must exist before the container starts, and reconnecting the probe can change its device number, so restart the container if needed. A `--device-cgroup-rule` only authorizes access to a device; it does not create the device node inside the container.
 
 ## Max image
 
