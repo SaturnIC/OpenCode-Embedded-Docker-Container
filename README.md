@@ -67,26 +67,10 @@ The launcher preserves configuration in `~/.config/opencode`, authentication/ses
 
 ### Direct Docker command
 
-The launcher wraps this command. Creating the state directory before `docker run` is important; otherwise Docker creates missing bind-mount directories as root:
+The launcher wraps this command. The `mkdir` prefix prevents Docker from creating missing bind-mount directories as root:
 
 ```bash
-workspace="$PWD"
-state_dir="$HOME/.local/state/opencode/parallel/$(basename "$workspace")"
-mkdir -p "$state_dir"
-
-docker run --rm -it \
-    --cap-drop=ALL \
-    --security-opt=no-new-privileges \
-    --user "$(id -u):$(id -g)" \
-    -v /etc/passwd:/etc/passwd:ro \
-    -v /etc/group:/etc/group:ro \
-    -v "$HOME/.config/opencode:$HOME/.config/opencode" \
-    -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
-    -v "$HOME/.cache/opencode:$HOME/.cache" \
-    -v "$state_dir:$HOME/.local/state" \
-    -v "$workspace:$workspace" \
-    --workdir "$workspace" \
-    opencode-user
+mkdir -p "$HOME/.config/opencode" "$HOME/.local/share/opencode" "$HOME/.cache/opencode" "$HOME/.local/state/opencode/parallel/$(basename "$PWD")" && docker run --rm -it --cap-drop=ALL --security-opt=no-new-privileges --user "$(id -u):$(id -g)" -v /etc/passwd:/etc/passwd:ro -v /etc/group:/etc/group:ro -v "$HOME/.config/opencode:$HOME/.config/opencode" -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" -v "$HOME/.cache/opencode:$HOME/.cache" -v "$HOME/.local/state/opencode/parallel/$(basename "$PWD"):$HOME/.local/state" -v "$PWD:$PWD" --workdir "$PWD" opencode-user
 ```
 
 ### Parallel containers
@@ -149,26 +133,7 @@ getfacl /dev/bus/usb/001/047
 Grant the device cgroup permission and pass the `plugdev` group alongside your host UID/GID. The group resolves through the mounted `/etc/group`; adjust its name if your distribution uses a different group for debug probes:
 
 ```bash
-workspace="$PWD"
-state_dir="$HOME/.local/state/opencode/parallel/$(basename "$workspace")"
-mkdir -p "$state_dir"
-
-docker run --rm -it \
-    --cap-drop=ALL \
-    --security-opt=no-new-privileges \
-    --device-cgroup-rule='c 189:* rmw' \
-    --user "$(id -u):$(id -g)" \
-    --group-add plugdev \
-    -v /etc/passwd:/etc/passwd:ro \
-    -v /etc/group:/etc/group:ro \
-    -v "$HOME/.config/opencode:$HOME/.config/opencode" \
-    -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
-    -v "$HOME/.cache/opencode:$HOME/.cache" \
-    -v "$state_dir:$HOME/.local/state" \
-    -v /dev/bus/usb:/dev/bus/usb \
-    -v "$workspace:$workspace" \
-    --workdir "$workspace" \
-    opencode-embedded-user
+mkdir -p "$HOME/.config/opencode" "$HOME/.local/share/opencode" "$HOME/.cache/opencode" "$HOME/.local/state/opencode/parallel/$(basename "$PWD")" && docker run --rm -it --cap-drop=ALL --security-opt=no-new-privileges --user "$(id -u):$(id -g)" -v /etc/passwd:/etc/passwd:ro -v /etc/group:/etc/group:ro -v "$HOME/.config/opencode:$HOME/.config/opencode" -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" -v "$HOME/.cache/opencode:$HOME/.cache" -v "$HOME/.local/state/opencode/parallel/$(basename "$PWD"):$HOME/.local/state" --device-cgroup-rule='c 189:* rmw' --group-add plugdev -v /dev/bus/usb:/dev/bus/usb -v "$PWD:$PWD" --workdir "$PWD" opencode-embedded-user
 ```
 
 If access is still denied, install your distribution's official ST-Link/J-Link udev rules or the official [stlink `49-stlink*.rules`](https://github.com/stlink-org/stlink/tree/master/config/udev/rules.d) on the host. You can also add a restrictive rule matching your actual USB IDs: ST-Link V2-1 uses `0483:374b`; ST-Link V3 commonly uses `0483:374e`. Use `GROUP="plugdev", MODE="0660", TAG+="uaccess"` and reload with `sudo udevadm control --reload && sudo udevadm trigger` before reconnecting the probe. Avoid `MODE="0666"`, which makes the probe world-writable.
@@ -193,23 +158,7 @@ The Max image adds Node.js, OpenJDK 17, Gradle, and Android build prerequisites.
 
 ```bash
 docker build -f Dockerfiles/dockerfile_ubuntu_max_user -t opencode-max-user .
-
-workspace="$PWD"
-state_dir="$HOME/.local/state/opencode/parallel/$(basename "$workspace")"
-mkdir -p "$state_dir"
-
-docker run --rm -it \
-    --user "$(id -u):$(id -g)" \
-    -v /etc/passwd:/etc/passwd:ro \
-    -v /etc/group:/etc/group:ro \
-    -v "$HOME/.config/opencode:$HOME/.config/opencode" \
-    -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
-    -v "$HOME/.cache/opencode:$HOME/.cache" \
-    -v "$state_dir:$HOME/.local/state" \
-    -v "$HOME/Android/Sdk:/opt/android-sdk" \
-    -v "$workspace:$workspace" \
-    --workdir "$workspace" \
-    opencode-max-user
+mkdir -p "$HOME/.config/opencode" "$HOME/.local/share/opencode" "$HOME/.cache/opencode" "$HOME/.local/state/opencode/parallel/$(basename "$PWD")" && docker run --rm -it --cap-drop=ALL --security-opt=no-new-privileges --user "$(id -u):$(id -g)" -v /etc/passwd:/etc/passwd:ro -v /etc/group:/etc/group:ro -v "$HOME/.config/opencode:$HOME/.config/opencode" -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" -v "$HOME/.cache/opencode:$HOME/.cache" -v "$HOME/.local/state/opencode/parallel/$(basename "$PWD"):$HOME/.local/state" -v "$HOME/Android/Sdk:/opt/android-sdk" -v "$PWD:$PWD" --workdir "$PWD" opencode-max-user
 ```
 
 Or use the launcher: `OPENCODE_IMAGE=opencode-max-user ./opencode-docker`.
