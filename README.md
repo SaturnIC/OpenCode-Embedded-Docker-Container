@@ -4,8 +4,8 @@ Ubuntu-based OpenCode images for local development. Images run with your host UI
 
 - **Ubuntu** (`dockerfile_ubuntu_user`) — general C/C++/Python development
 - **Node.js** (`dockerfile_ubuntu_node_user`) — adds Node.js 24, npm, yarn, pnpm
-- **Max** (`dockerfile_ubuntu_max_user`) — adds OpenJDK 17, Gradle, Android build prerequisites
 - **Embedded** (`dockerfile_ubuntu_embedded_user`) — adds ARM bare-metal cross toolchain and flash/debug tools
+- **Max** (`dockerfile_ubuntu_max_user`) — adds OpenJDK 17, Gradle, Android build prerequisites
 
 ## Contents
 
@@ -15,9 +15,9 @@ Ubuntu-based OpenCode images for local development. Images run with your host UI
   - [Direct Docker command](#direct-docker-command)
   - [Parallel containers](#parallel-containers)
 - [Node.js image](#nodejs-image)
-- [Max image](#max-image)
 - [Embedded image](#embedded-image)
   - [ST-Link and other debug probes](#st-link-and-other-debug-probes)
+- [Max image](#max-image)
 - [Advanced](#advanced)
   - [Custom container username](#custom-container-username)
   - [Running as root](#running-as-root)
@@ -28,10 +28,20 @@ Ubuntu-based OpenCode images for local development. Images run with your host UI
 
 ### Build
 
-From this repository:
+From the repository root, build only the images you need. All four commands use the same build context:
 
 ```bash
+# General development
 docker build -f Dockerfiles/dockerfile_ubuntu_user -t opencode-user .
+
+# General development with Node.js 24
+docker build -f Dockerfiles/dockerfile_ubuntu_node_user -t opencode-node-user .
+
+# ARM bare-metal development with flash/debug tools
+docker build -f Dockerfiles/dockerfile_ubuntu_embedded_user -t opencode-embedded-user .
+
+# Node.js, OpenJDK 17, Gradle, and Android prerequisites
+docker build -f Dockerfiles/dockerfile_ubuntu_max_user -t opencode-max-user .
 ```
 
 OpenCode is pinned to `2.4.2` in all images. To test another release, pass `--build-arg OPENCODE_VERSION=<version>`. The Ubuntu base and apt packages continue to receive current updates when rebuilt.
@@ -101,30 +111,6 @@ docker build -f Dockerfiles/dockerfile_ubuntu_node_user -t opencode-node-user .
 OPENCODE_IMAGE=opencode-node-user ./opencode-docker
 ```
 
-## Max image
-
-The Max image adds Node.js, OpenJDK 17, Gradle, and Android build prerequisites. It expects an Android SDK at `/opt/android-sdk`:
-
-```bash
-docker build -f Dockerfiles/dockerfile_ubuntu_max_user -t opencode-max-user .
-docker run --rm -it \
-    --user "$(id -u):$(id -g)" \
-    -v /etc/passwd:/etc/passwd:ro \
-    -v /etc/group:/etc/group:ro \
-    -v "$HOME/.config/opencode:$HOME/.config/opencode" \
-    -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
-    -v "$HOME/.cache/opencode:$HOME/.cache" \
-    -v "$HOME/.local/state/opencode/parallel/<workspace-key>:$HOME/.local/state/opencode" \
-    -v "$HOME/Android/Sdk:/opt/android-sdk" \
-    -v "$PWD:$PWD" \
-    --workdir "$PWD" \
-    opencode-max-user
-```
-
-Or use the launcher: `OPENCODE_IMAGE=opencode-max-user ./opencode-docker`.
-
-Adjust `$HOME/Android/Sdk` to match your host Android SDK path.
-
 ## Embedded image
 
 The Embedded image extends the Ubuntu image with bare-metal ARM toolchains and debug/flash tools for microcontroller work:
@@ -192,6 +178,30 @@ gdb-multiarch build/firmware.elf -ex "target remote localhost:3333"
 ```
 
 Replace `stm32l4x.cfg` with the config matching your MCU (for example `stm32f1x.cfg`, `stm32g0x.cfg`).
+
+## Max image
+
+The Max image adds Node.js, OpenJDK 17, Gradle, and Android build prerequisites. It expects an Android SDK at `/opt/android-sdk`:
+
+```bash
+docker build -f Dockerfiles/dockerfile_ubuntu_max_user -t opencode-max-user .
+docker run --rm -it \
+    --user "$(id -u):$(id -g)" \
+    -v /etc/passwd:/etc/passwd:ro \
+    -v /etc/group:/etc/group:ro \
+    -v "$HOME/.config/opencode:$HOME/.config/opencode" \
+    -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
+    -v "$HOME/.cache/opencode:$HOME/.cache" \
+    -v "$HOME/.local/state/opencode/parallel/<workspace-key>:$HOME/.local/state/opencode" \
+    -v "$HOME/Android/Sdk:/opt/android-sdk" \
+    -v "$PWD:$PWD" \
+    --workdir "$PWD" \
+    opencode-max-user
+```
+
+Or use the launcher: `OPENCODE_IMAGE=opencode-max-user ./opencode-docker`.
+
+Adjust `$HOME/Android/Sdk` to match your host Android SDK path.
 
 ## Advanced
 
