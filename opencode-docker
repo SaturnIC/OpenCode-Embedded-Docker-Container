@@ -12,6 +12,15 @@ config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
 data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/opencode"
 cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/opencode"
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/opencode"
+
+# Isolate the background service registration and locks per workspace so
+# parallel containers do not fight over the shared service.json and lock
+# files. Set OPENCODE_PARALLEL=0 to restore one shared state directory.
+if [[ "${OPENCODE_PARALLEL:-1}" != "0" ]]; then
+    state_key="$(printf '%s' "$workspace" | md5sum | cut -c1-16)"
+    state_dir="${state_dir}/parallel/${state_key}"
+fi
+
 mkdir -p "$config_dir" "$data_dir" "$cache_dir" "$state_dir"
 
 exec docker run --rm -it \

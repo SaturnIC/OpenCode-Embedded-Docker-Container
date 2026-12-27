@@ -31,7 +31,7 @@ Pass another workspace as the first argument. Remaining arguments go to OpenCode
 ./opencode-docker . --continue
 ```
 
-The launcher preserves configuration in `~/.config/opencode`, authentication/session data in `~/.local/share/opencode`, cache files in `~/.cache/opencode`, and state in `~/.local/state/opencode`. These directories are shared safely by containers running on different projects in parallel. Set `OPENCODE_IMAGE` to use a different image tag. Custom `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, and `XDG_STATE_HOME` locations are respected.
+The launcher preserves configuration in `~/.config/opencode`, authentication/session data in `~/.local/share/opencode`, cache files in `~/.cache/opencode`, and state in `~/.local/state/opencode`. The state directory (background service registration and locks) is isolated per workspace under `~/.local/state/opencode/parallel/<key>` so containers on different projects can run in parallel; set `OPENCODE_PARALLEL=0` to share one state directory instead. Set `OPENCODE_IMAGE` to use a different image tag. Custom `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, and `XDG_STATE_HOME` locations are respected.
 
 ### Direct Docker command
 
@@ -47,11 +47,15 @@ docker run --rm -it \
     -v "$HOME/.config/opencode:$HOME/.config/opencode" \
     -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
     -v "$HOME/.cache/opencode:$HOME/.cache" \
-    -v "$HOME/.local/state/opencode:$HOME/.local/state" \
+    -v "$HOME/.local/state/opencode/parallel/<workspace-hash>:$HOME/.local/state/opencode" \
     -v "$PWD:$PWD" \
     --workdir "$PWD" \
     opencode-user
 ```
+
+### Parallel containers
+
+Each container runs its own OpenCode background service. If two containers share one state directory, they fight over the service registration (`service.json`) and its lock files, and one keeps failing and restarting. The launcher avoids this by giving each workspace its own state directory under `~/.local/state/opencode/parallel/`, so running several `./opencode-docker` instances on different projects is safe. Two containers on the *same* workspace still share one state directory and should not be run at the same time.
 
 Verify an image without mounting a workspace:
 
@@ -68,7 +72,7 @@ docker build -f Dockerfiles/dockerfile_ubuntu_node_user -t opencode-node-user .
 OPENCODE_IMAGE=opencode-node-user ./opencode-docker
 ```
 
-## Android/Max image
+## Max image
 
 The Max image adds Node.js, OpenJDK 17, Gradle, and Android build prerequisites. It expects an Android SDK at `/opt/android-sdk`:
 
@@ -87,6 +91,63 @@ docker run --rm -it \
 ```
 
 Adjust `$HOME/Android/Sdk` to match your host Android SDK path.
+
+## Embedded image
+
+The Embedded image adds bare-metal ARM toolchains and debug/flash tools for microcontroller work:
+
+- `gcc-arm-none-eabi`, `libnewlib-arm-none-eabi` — ARM cross toolchain
+- `openocd`, `stlink-tools` — flashing and debugging over ST-Link, J-Link, CMSIS-DAP
+- `gdb-multiarch` — remote debugging against the OpenOCD GDB server (port 3333)
+- `picocom` — serial monitor for the board's USB CDC port
+
+```bash
+docker build -f Dockerfiles/dockerfile_ubuntu_embedded_user -t opencode-embedded-user .
+OPENCODE_IMAGE=opencode-embedded-user ./opencode-docker
+```
+
+### ST-Link and other debug probes
+
+USB debug probes (ST-Link on Nucleo/Discovery boards, J-Link, CMSIS-DAP) are passed through from the host. On the host, create `/etc/udev/rules.d/45-stlink.rules` so the probe is accessible to non-root users and gets a stable symlink:
+
+```
+# ST-Link V2-1 (most Nucleo boards)
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="374b", MODE="0666", SYMLINK+="stlink"
+# ST-Link V3 (newer Nucleo boards)
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="374f", MODE="0666", SYMLINK+="stlink"
+```
+
+Reload with `sudo udevadm control --reload && sudo udevadm trigger`. Then run with the device cgroup rule and the USB bus mounted:
+
+```bash
+docker run --rm -it \
+    --cap-drop=ALL \
+    --security-opt=no-new-privileges \
+    --device-cgroup-rule='c 189:* rmw' \
+    --user "$(id -u):$(id -g)" \
+    -v /etc/passwd:/etc/passwd:ro \
+    -v /etc/group:/etc/group:ro \
+    -v "$HOME/.config/opencode:$HOME/.config/opencode" \
+    -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
+    -v /dev/bus/usb:/dev/bus/usb \
+    -v "$PWD:$PWD" \
+    --workdir "$PWD" \
+    opencode-embedded-user
+```
+
+For tighter access, mount only the probe's device node (`--device /dev/stlink`) instead of the whole USB bus.
+
+Inside the container, verify the probe and flash or debug:
+
+```bash
+st-info --probe
+openocd -f interface/stlink.cfg -f target/stm32l4x.cfg -c "program build/firmware.elf verify reset exit"
+# live debugging:
+openocd -f interface/stlink.cfg -f target/stm32l4x.cfg   # GDB server on :3333
+gdb-multiarch build/firmware.elf -ex "target remote localhost:3333"
+```
+
+Replace `stm32l4x.cfg` with the config matching your MCU (for example `stm32f1x.cfg`, `stm32g0x.cfg`).
 
 ## Advanced
 
@@ -142,7 +203,7 @@ For tighter access, mount only the specific USB device node and grant its device
 ```bash
 bash -n opencode-docker
 shellcheck opencode-docker
-hadolint Dockerfiles/dockerfile_ubuntu_user Dockerfiles/dockerfile_ubuntu_node_user
+hadolint Dockerfiles/dockerfile_ubuntu_user Dockerfiles/dockerfile_ubuntu_node_user Dockerfiles/dockerfile_ubuntu_embedded_user
 ```
 
 CI runs these checks, builds the Ubuntu and Node.js images, and verifies each OpenCode installation.
