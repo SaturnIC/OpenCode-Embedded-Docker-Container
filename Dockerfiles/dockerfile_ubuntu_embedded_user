@@ -41,9 +41,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-venv \
     stlink-tools \
     tar \
+    usbutils \
     valgrind \
     virtualenv \
     && rm -rf /var/lib/apt/lists/*
+
+# USB access is granted at runtime through the host's device nodes and groups.
+# No udev daemon or privileged container is required; the host owns udev rules.
 
 # Install pyOCD for CMSIS-DAP / DAP-Link probes (not packaged in Ubuntu).
 ARG PYOCD_VERSION=0.47.0

@@ -119,16 +119,18 @@ OPENCODE_IMAGE=opencode-embedded-user ./opencode-docker
 
 ### ST-Link and other debug probes
 
-USB debug probes (ST-Link on Nucleo/Discovery boards, J-Link, CMSIS-DAP) are passed through from the host. On the host, create `/etc/udev/rules.d/45-stlink.rules` so the probe is accessible to non-root users and gets a stable symlink:
+USB debug probes (ST-Link on Nucleo/Discovery boards, J-Link, CMSIS-DAP) are passed through from the host. Most Linux installations with ST-Link, stlink-tools, J-Link or OpenOCD installed already have the required udev rules; do not add new rules unless the probe is not accessible.
 
-```
-# ST-Link V2-1 (most Nucleo boards)
-SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="374b", MODE="0666", SYMLINK+="stlink"
-# ST-Link V3 (newer Nucleo boards)
-SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="374f", MODE="0666", SYMLINK+="stlink"
+Find the probe's USB bus/device node and check its permissions:
+
+```bash
+lsusb
+# Example finding: Bus 001 Device 047: ID 0483:374e STLINK-V3
+ls -l /dev/bus/usb/001/047
+getfacl /dev/bus/usb/001/047
 ```
 
-Reload with `sudo udevadm control --reload && sudo udevadm trigger`. Then run with the device cgroup rule and the USB bus mounted:
+Grant the device cgroup permission and pass the `plugdev` group alongside your host UID/GID. The group resolves through the mounted `/etc/group`; adjust its name if your distribution uses a different group for debug probes:
 
 ```bash
 docker run --rm -it \
@@ -136,17 +138,22 @@ docker run --rm -it \
     --security-opt=no-new-privileges \
     --device-cgroup-rule='c 189:* rmw' \
     --user "$(id -u):$(id -g)" \
+    --group-add plugdev \
     -v /etc/passwd:/etc/passwd:ro \
     -v /etc/group:/etc/group:ro \
     -v "$HOME/.config/opencode:$HOME/.config/opencode" \
     -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
+    -v "$HOME/.cache/opencode:$HOME/.cache" \
+    -v "$HOME/.local/state/opencode/parallel/<workspace-hash>:$HOME/.local/state/opencode" \
     -v /dev/bus/usb:/dev/bus/usb \
     -v "$PWD:$PWD" \
     --workdir "$PWD" \
     opencode-embedded-user
 ```
 
-For tighter access, mount only the probe's device node (`--device /dev/stlink`) instead of the whole USB bus.
+If access is still denied, install your distribution's official ST-Link/J-Link udev rules or add a restrictive rule matching your actual USB IDs. For example, ST-Link V2-1 uses `0483:374b`; ST-Link V3 commonly uses `0483:374e`. Use `GROUP="plugdev", MODE="0660", TAG+="uaccess"` and reload with `sudo udevadm control --reload && sudo udevadm trigger` before reconnecting the probe. Avoid `MODE="0666"`, which makes the probe world-writable.
+
+For tighter access than the whole USB bus, mount only the current bus/device node and use `--device-cgroup-rule` for its device number (USB major `189`). Reconnecting the probe can change this node, so rerun `lsusb`. Do not use an ST-Link mass-storage symlink instead of the raw USB device node.
 
 Inside the container, verify the probe and flash or debug:
 
@@ -195,6 +202,7 @@ docker run --rm -it \
     --security-opt=no-new-privileges \
     --device-cgroup-rule='c 189:* rmw' \
     --user "$(id -u):$(id -g)" \
+    --group-add plugdev \
     -v /etc/passwd:/etc/passwd:ro \
     -v /etc/group:/etc/group:ro \
     -v "$HOME/.config/opencode:$HOME/.config/opencode" \
