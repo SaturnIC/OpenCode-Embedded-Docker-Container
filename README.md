@@ -126,7 +126,9 @@ OPENCODE_IMAGE=opencode-embedded-user ./opencode-docker
 
 ### ST-Link and other debug probes
 
-USB debug probes (ST-Link on Nucleo/Discovery boards, J-Link, CMSIS-DAP) are passed through from the host. Most Linux installations with ST-Link, stlink-tools, J-Link or OpenOCD installed already have the required udev rules; do not add new rules unless the probe is not accessible.
+USB debug probes (ST-Link on Nucleo/Discovery boards, J-Link, CMSIS-DAP) are passed through from the host. On a fresh Ubuntu installation, no udev changes are needed to build or run the container itself; udev rules only matter for letting your non-root user write to the probe. They are equally necessary when running OpenOCD or stlink tools directly on the host. The container cannot bypass missing host permissions, and passing `--group-add` only makes an existing host group visible inside the container.
+
+Most Linux installations with ST-Link, stlink-tools, J-Link or OpenOCD installed already have the required udev rules; do not add new rules unless the probe is not accessible.
 
 Find the probe's USB bus/device node and check its permissions:
 
@@ -158,7 +160,7 @@ docker run --rm -it \
     opencode-embedded-user
 ```
 
-If access is still denied, install your distribution's official ST-Link/J-Link udev rules or add a restrictive rule matching your actual USB IDs. For example, ST-Link V2-1 uses `0483:374b`; ST-Link V3 commonly uses `0483:374e`. Use `GROUP="plugdev", MODE="0660", TAG+="uaccess"` and reload with `sudo udevadm control --reload && sudo udevadm trigger` before reconnecting the probe. Avoid `MODE="0666"`, which makes the probe world-writable.
+If access is still denied, install your distribution's official ST-Link/J-Link udev rules or the official [stlink `49-stlink*.rules`](https://github.com/stlink-org/stlink/tree/master/config/udev/rules.d) on the host. You can also add a restrictive rule matching your actual USB IDs: ST-Link V2-1 uses `0483:374b`; ST-Link V3 commonly uses `0483:374e`. Use `GROUP="plugdev", MODE="0660", TAG+="uaccess"` and reload with `sudo udevadm control --reload && sudo udevadm trigger` before reconnecting the probe. Avoid `MODE="0666"`, which makes the probe world-writable.
 
 For tighter access than the whole USB bus, mount only the current bus/device node and use `--device-cgroup-rule` for its device number (USB major `189`). Reconnecting the probe can change this node, so rerun `lsusb`. Do not use an ST-Link mass-storage symlink instead of the raw USB device node.
 
