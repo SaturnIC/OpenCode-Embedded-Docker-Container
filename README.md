@@ -67,9 +67,13 @@ The launcher preserves configuration in `~/.config/opencode`, authentication/ses
 
 ### Direct Docker command
 
-The launcher wraps this command:
+The launcher wraps this command. Creating the state directory before `docker run` is important; otherwise Docker creates missing bind-mount directories as root:
 
 ```bash
+workspace="$PWD"
+state_dir="$HOME/.local/state/opencode/parallel/$(basename "$workspace")"
+mkdir -p "$state_dir"
+
 docker run --rm -it \
     --cap-drop=ALL \
     --security-opt=no-new-privileges \
@@ -79,9 +83,9 @@ docker run --rm -it \
     -v "$HOME/.config/opencode:$HOME/.config/opencode" \
     -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
     -v "$HOME/.cache/opencode:$HOME/.cache" \
-    -v "$HOME/.local/state/opencode/parallel/<workspace-key>:$HOME/.local/state/opencode" \
-    -v "$PWD:$PWD" \
-    --workdir "$PWD" \
+    -v "$state_dir:$HOME/.local/state" \
+    -v "$workspace:$workspace" \
+    --workdir "$workspace" \
     opencode-user
 ```
 
@@ -145,6 +149,10 @@ getfacl /dev/bus/usb/001/047
 Grant the device cgroup permission and pass the `plugdev` group alongside your host UID/GID. The group resolves through the mounted `/etc/group`; adjust its name if your distribution uses a different group for debug probes:
 
 ```bash
+workspace="$PWD"
+state_dir="$HOME/.local/state/opencode/parallel/$(basename "$workspace")"
+mkdir -p "$state_dir"
+
 docker run --rm -it \
     --cap-drop=ALL \
     --security-opt=no-new-privileges \
@@ -156,10 +164,10 @@ docker run --rm -it \
     -v "$HOME/.config/opencode:$HOME/.config/opencode" \
     -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
     -v "$HOME/.cache/opencode:$HOME/.cache" \
-    -v "$HOME/.local/state/opencode/parallel/<workspace-key>:$HOME/.local/state/opencode" \
+    -v "$state_dir:$HOME/.local/state" \
     -v /dev/bus/usb:/dev/bus/usb \
-    -v "$PWD:$PWD" \
-    --workdir "$PWD" \
+    -v "$workspace:$workspace" \
+    --workdir "$workspace" \
     opencode-embedded-user
 ```
 
@@ -185,6 +193,11 @@ The Max image adds Node.js, OpenJDK 17, Gradle, and Android build prerequisites.
 
 ```bash
 docker build -f Dockerfiles/dockerfile_ubuntu_max_user -t opencode-max-user .
+
+workspace="$PWD"
+state_dir="$HOME/.local/state/opencode/parallel/$(basename "$workspace")"
+mkdir -p "$state_dir"
+
 docker run --rm -it \
     --user "$(id -u):$(id -g)" \
     -v /etc/passwd:/etc/passwd:ro \
@@ -192,10 +205,10 @@ docker run --rm -it \
     -v "$HOME/.config/opencode:$HOME/.config/opencode" \
     -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
     -v "$HOME/.cache/opencode:$HOME/.cache" \
-    -v "$HOME/.local/state/opencode/parallel/<workspace-key>:$HOME/.local/state/opencode" \
+    -v "$state_dir:$HOME/.local/state" \
     -v "$HOME/Android/Sdk:/opt/android-sdk" \
-    -v "$PWD:$PWD" \
-    --workdir "$PWD" \
+    -v "$workspace:$workspace" \
+    --workdir "$workspace" \
     opencode-max-user
 ```
 
