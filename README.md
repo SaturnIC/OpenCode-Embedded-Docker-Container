@@ -7,6 +7,23 @@ Ubuntu-based OpenCode images for local development. Images run with your host UI
 - **Max** (`dockerfile_ubuntu_max_user`) — adds OpenJDK 17, Gradle, Android build prerequisites
 - **Embedded** (`dockerfile_ubuntu_embedded_user`) — adds ARM bare-metal cross toolchain and flash/debug tools
 
+## Contents
+
+- [Quick start](#quick-start)
+  - [Build](#build)
+  - [Run](#run)
+  - [Direct Docker command](#direct-docker-command)
+  - [Parallel containers](#parallel-containers)
+- [Node.js image](#nodejs-image)
+- [Max image](#max-image)
+- [Embedded image](#embedded-image)
+  - [ST-Link and other debug probes](#st-link-and-other-debug-probes)
+- [Advanced](#advanced)
+  - [Custom container username](#custom-container-username)
+  - [Running as root](#running-as-root)
+  - [CubeIDE and J-Link](#cubeide-and-j-link)
+- [Checks](#checks)
+
 ## Quick start
 
 ### Build
