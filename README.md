@@ -108,7 +108,8 @@ The Embedded image extends the Ubuntu image with bare-metal ARM toolchains and d
 - `gcc-arm-none-eabi`, `libnewlib-arm-none-eabi` — ARM cross toolchain (arm-none-eabi-gcc, objcopy, size)
 - `openocd`, `stlink-tools` — flashing and debugging over ST-Link, J-Link, CMSIS-DAP
 - `gdb-multiarch` — remote debugging against the OpenOCD GDB server (port 3333)
-- `picocom` — serial monitor for the board's USB CDC port
+- `pyocd` — Python flash/debug tool for CMSIS-DAP and DAP-Link probes (installed via pip)
+- `picocom`, `minicom` — serial monitors for the board's USB CDC port
 - Native toolchain from the Ubuntu image: `gcc`/`g++` (build-essential), `clang`, `clang-format`, `clang-tidy`, `cppcheck`, `valgrind`, `gcovr`, `libgtest-dev`, `libgmock-dev`, `cmake`, `ninja-build`, `ccache`, `git`
 
 ```bash

@@ -31,6 +31,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgmock-dev \
     libgtest-dev \
     libnewlib-arm-none-eabi \
+    libusb-1.0-0 \
+    minicom \
     ninja-build \
     openocd \
     picocom \
@@ -42,6 +44,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     valgrind \
     virtualenv \
     && rm -rf /var/lib/apt/lists/*
+
+# Install pyOCD for CMSIS-DAP / DAP-Link probes (not packaged in Ubuntu).
+ARG PYOCD_VERSION=0.47.0
+RUN python3 -m pip install --break-system-packages --no-cache-dir "pyocd==${PYOCD_VERSION}" && \
+    pyocd --version
 
 # Install OpenCode globally for every container user.
 RUN curl -fsSL https://opencode.ai/v2/install | \
