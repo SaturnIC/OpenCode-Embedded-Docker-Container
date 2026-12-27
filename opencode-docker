@@ -11,17 +11,47 @@ workspace="$(cd "$workspace" && pwd)"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
 data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/opencode"
 cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/opencode"
-state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/opencode"
+state_base="${XDG_STATE_HOME:-$HOME/.local/state}/opencode"
+state_root="${state_base}/parallel"
+workspace_name="${workspace##*/}"
+workspace_name="${workspace_name//[^A-Za-z0-9._-]/-}"
+workspace_key="$(printf '%s' "$workspace" | md5sum | cut -c1-16)"
 
-# Isolate the background service registration and locks per workspace so
-# parallel containers do not fight over the shared service.json and lock
-# files. Set OPENCODE_PARALLEL=0 to restore one shared state directory.
-if [[ "${OPENCODE_PARALLEL:-1}" != "0" ]]; then
-    state_key="$(printf '%s' "$workspace" | md5sum | cut -c1-16)"
-    state_dir="${state_dir}/parallel/${state_key}"
+# OpenCode registers its background service and locks in the state directory.
+# Each container needs its own directory; sharing one causes a restart loop.
+# Opening the same workspace twice gets a throwaway slot while the first
+# container holds this lock. OPENCODE_STATE_DIR overrides the state directory;
+# OPENCODE_PARALLEL=0 retains the old shared state for compatibility.
+if [[ -n "${OPENCODE_STATE_DIR:-}" ]]; then
+    state_dir="$OPENCODE_STATE_DIR"
+elif [[ "${OPENCODE_PARALLEL:-1}" == "0" ]]; then
+    state_dir="$state_base"
+else
+    state_dir="${state_root}/${workspace_name}-${workspace_key}"
+    mkdir -p "$state_dir"
+    exec 9>"${state_dir}/.lock"
+    if ! command -v flock >/dev/null 2>&1 || ! flock -n 9; then
+        state_dir="$(mktemp -d "${state_root}/slot.XXXXXX")"
+    fi
 fi
 
 mkdir -p "$config_dir" "$data_dir" "$cache_dir" "$state_dir"
+
+# Migrate persistent UI state from an earlier launcher, not the obsolete
+# service registration or locks. Do not overwrite existing migrated state.
+if [[ ! -d "${state_dir}/opencode" ]]; then
+    for previous_state in "${state_root}/${workspace_key}/opencode" "${state_base}/opencode"; do
+        if [[ -d "$previous_state" ]]; then
+            mkdir -p "${state_dir}/opencode"
+            for state_item in prompt-history.jsonl model.json latest; do
+                if [[ -e "${previous_state}/${state_item}" ]]; then
+                    cp -a "${previous_state}/${state_item}" "${state_dir}/opencode/"
+                fi
+            done
+            break
+        fi
+    done
+fi
 
 exec docker run --rm -it \
     --cap-drop=ALL \

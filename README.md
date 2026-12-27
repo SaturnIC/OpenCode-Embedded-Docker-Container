@@ -36,7 +36,7 @@ Pass another workspace as the first argument. Remaining arguments go to OpenCode
 ./opencode-docker . --continue
 ```
 
-The launcher preserves configuration in `~/.config/opencode`, authentication/session data in `~/.local/share/opencode`, cache files in `~/.cache/opencode`, and state in `~/.local/state/opencode`. The state directory (background service registration and locks) is isolated per workspace under `~/.local/state/opencode/parallel/<key>` so containers on different projects can run in parallel; set `OPENCODE_PARALLEL=0` to share one state directory instead. Set `OPENCODE_IMAGE` to use a different image tag. Custom `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, and `XDG_STATE_HOME` locations are respected.
+The launcher preserves configuration in `~/.config/opencode`, authentication/session data in `~/.local/share/opencode`, and cache files in `~/.cache/opencode`. Each workspace gets a state directory at `~/.local/state/opencode/parallel/<workspace>-<key>`, so containers on different projects can run in parallel. Opening the same workspace again uses a throwaway `slot.*` state directory while the first container is running. Set `OPENCODE_STATE_DIR` to an absolute path to choose the state directory explicitly, `OPENCODE_PARALLEL=0` to share the old state directory, or `OPENCODE_IMAGE` to use a different image tag. Custom `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, and `XDG_STATE_HOME` locations are respected.
 
 ### Direct Docker command
 
@@ -52,7 +52,7 @@ docker run --rm -it \
     -v "$HOME/.config/opencode:$HOME/.config/opencode" \
     -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
     -v "$HOME/.cache/opencode:$HOME/.cache" \
-    -v "$HOME/.local/state/opencode/parallel/<workspace-hash>:$HOME/.local/state/opencode" \
+    -v "$HOME/.local/state/opencode/parallel/<workspace-key>:$HOME/.local/state/opencode" \
     -v "$PWD:$PWD" \
     --workdir "$PWD" \
     opencode-user
@@ -60,7 +60,14 @@ docker run --rm -it \
 
 ### Parallel containers
 
-Each container runs its own OpenCode background service. If two containers share one state directory, they fight over the service registration (`service.json`) and its lock files, and one keeps failing and restarting. The launcher avoids this by giving each workspace its own state directory under `~/.local/state/opencode/parallel/`, so running several `./opencode-docker` instances on different projects is safe. Two containers on the *same* workspace still share one state directory and should not be run at the same time.
+Each container runs its own OpenCode background service. If two containers share one state directory, they fight over the service registration (`service.json`) and its lock files, and one keeps failing and restarting. The launcher avoids this by giving each workspace its own state directory under `~/.local/state/opencode/parallel/`, so running several `./opencode-docker` instances in parallel is safe:
+
+- Different workspaces get independent persistent UI state and prompt history.
+- Opening the same workspace again uses an isolated `slot.*` directory. Empty slots can be deleted once their containers have exited.
+- `OPENCODE_STATE_DIR=/absolute/path ./opencode-docker` selects another state root. Never point two running containers at the same state directory.
+- `OPENCODE_PARALLEL=0` restores the legacy shared state, for example when diagnosing older launcher behavior.
+
+Persistent UI state (`prompt-history.jsonl`, `model.json`, and `latest/`) is migrated once from the pre-locking launcher or the original shared state. The migration intentionally does not copy obsolete service registrations or lock files.
 
 Verify an image without mounting a workspace:
 
@@ -90,7 +97,7 @@ docker run --rm -it \
     -v "$HOME/.config/opencode:$HOME/.config/opencode" \
     -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
     -v "$HOME/.cache/opencode:$HOME/.cache" \
-    -v "$HOME/.local/state/opencode/parallel/<workspace-hash>:$HOME/.local/state/opencode" \
+    -v "$HOME/.local/state/opencode/parallel/<workspace-key>:$HOME/.local/state/opencode" \
     -v "$HOME/Android/Sdk:/opt/android-sdk" \
     -v "$PWD:$PWD" \
     --workdir "$PWD" \
@@ -144,7 +151,7 @@ docker run --rm -it \
     -v "$HOME/.config/opencode:$HOME/.config/opencode" \
     -v "$HOME/.local/share/opencode:$HOME/.local/share/opencode" \
     -v "$HOME/.cache/opencode:$HOME/.cache" \
-    -v "$HOME/.local/state/opencode/parallel/<workspace-hash>:$HOME/.local/state/opencode" \
+    -v "$HOME/.local/state/opencode/parallel/<workspace-key>:$HOME/.local/state/opencode" \
     -v /dev/bus/usb:/dev/bus/usb \
     -v "$PWD:$PWD" \
     --workdir "$PWD" \
